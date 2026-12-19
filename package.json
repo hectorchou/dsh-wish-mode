@@ -59,7 +59,7 @@
   },
   "author": "Hector Chou",
   "engines": {
-    "dsh": ">=0.2.0-rc.2 || >=0.2.1-rc.2 || >=0.2.2-rc.1"
+    "dsh": ">=0.2.2-rc.1"
   },
   "scripts": {
     "test": "node test/smoke.mjs"
