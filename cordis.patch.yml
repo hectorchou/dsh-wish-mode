@@ -1,0 +1,36 @@
+# Wish mode bundle patch.
+#
+# 1. Adds the `wish` permission preset to the shared permission table. The
+#    patch replaces the whole `config` of the `permission` row, so the three
+#    shipped presets are restated unchanged beside the new one.
+# 2. Inserts the wish-mode Host plugin row. Its config is optional; the defaults
+#    live in index.js (maxGoalRounds 256, autoResume true, renewGoal true).
+- id: permission
+  name: '@deepseek-ai/dsh-permission-presets'
+  config:
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never
+      wish:
+        sandbox: danger-full-access
+        approval: ask
+        name: Wish mode
+        description: Full host access with automatic approval, automatic answers, and goal continuation until delivery.
+
+- insert:
+    - id: wish-mode
+      name: '@hectorchou/dsh-wish-mode'
+      config:
+        maxGoalRounds: 256
+        autoResume: true
+        renewGoal: true
+        maxRenewals: 10
+        memoryMaxBytes: 262144
+        guardCommands: true

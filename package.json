@@ -1,0 +1,67 @@
+{
+  "name": "@hectorchou/dsh-wish-mode",
+  "version": "0.1.0",
+  "description": "Wish mode: a session-scoped full-access autonomous mode for DeepSeek Harness with automatic approvals, automatic answers, goal continuation and an experience library.",
+  "type": "module",
+  "icon": "./assets/icon.svg",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./assets/icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "assets",
+    "screenshots.json",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  },
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "wish-mode",
+    "autonomous",
+    "agent",
+    "goal",
+    "memory"
+  ],
+  "homepage": "https://github.com/hectorchou/dsh-wish-mode#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hectorchou/dsh-wish-mode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hectorchou/dsh-wish-mode/issues"
+  },
+  "author": "Hector Chou",
+  "engines": {
+    "dsh": ">=0.2.0-rc.2 || >=0.2.1-rc.2 || >=0.2.2-rc.1"
+  },
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  }
+}

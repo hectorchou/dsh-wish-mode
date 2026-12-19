@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Wish mode",
+    "description": "Adds a Wish mode switch above the composer. Turned on, the session gets full host access, approvals are granted automatically, questions are answered automatically, and a goal keeps running (with bounded round renewal) until the objective is delivered. Includes a wish_memory experience library at ~/.dsh/wish/memory.md."
+  }
+}
