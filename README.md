@@ -5,7 +5,12 @@
 
 ![Wish mode hero](docs/promo/hero.png)
 
-**Wish mode (许愿模式)** adds a prominent switch above the composer. Turn it on and the session gets real full host access, approvals are granted automatically, questions are answered automatically, and a goal keeps running — with bounded round renewal — until the objective is delivered and verified. Reusable lessons are written to a shared experience library.
+**Wish mode (许愿模式)** adds a prominent switch above the composer, with two authorization shapes:
+
+- **Goal-scoped wish contract (`/wish <objective>` or the composer wish input)** — bounded autonomy: three-tier authorization (green / yellow / red), automatic file checkpoints with undo, wall-clock / token / no-progress fuses, and automatic return to the previous permission preset when the goal completes.
+- **Session-scoped wish (`/wish on` or the switch)** — uninterrupted full host access kept on until `/wish off` (ideal for recurring scheduled tasks).
+
+Reusable lessons are written to a shared experience library (`wish_memory`).
 
 [简体中文](README.zh.md)
 
@@ -13,12 +18,12 @@
 
 | | |
 |---|---|
-| **One switch** | A full-width strip in the input dock, next to the native goal bar. Off → inline risk confirmation → on; the same state is reachable from the native permission picker as **Wish mode**. |
-| **No interruptions** | In a wish session every `approval/request` is granted as `allowed-once` (normal audit events are still written); `ask_user_question` is answered immediately with a directive to decide autonomously. |
-| **Keeps going** | Default goal budget is 256 rounds. When the goal-round driver blocks the goal with `round-limit`, the budget is raised and resumed automatically (up to `maxRenewals`, default 10). |
-| **Experience library** | The `wish_memory` tool appends, searches, and lists Markdown lessons in `~/.dsh/wish/memory.md` (`$DSH_HOME` respected) and drops a project pointer at `<workspace>/.dsh/skills/wish-memory/SKILL.md`. |
-| **Destructive-action guard** | Recursive deletion, disk/partition/registry/shutdown commands, and writes into system directories are blocked in wish sessions with `WISH_GUARD_DENIED`. |
-| **Auto-resume** | An active goal that was disarmed by a session restart is re-armed when the session starts (`autoResume`, default on). |
+| **Goal vs session scope** | `/wish <objective>` creates a bounded contract that auto-downgrades on goal completion; `/wish on` keeps Wish mode on for scheduled automation. |
+| **Three tiers** | Green (reads, tests, workspace writes) runs automatically. Yellow external side effects (mail, Telegram, GitHub writes, git push, paid media generation, schedules, plugin management, writes outside workspace) run automatically only when covered by the contract; otherwise they trigger ONE native approval prompt. Red (recursive deletion, system directories, credential/key files, contract `denyPaths`) is hard-denied. |
+| **File rollback** | Pre-write snapshots cover `write`/`edit`/`apply_patch`/`str_replace_editor` and simple shell redirections; `/wish rollback` (or the **Undo edits** button) restores prior file contents and removes files created during the wish. |
+| **Budget fuses** | Goal contracts default to 90 minutes, 40M tokens, and 6 consecutive unproductive goal rounds (productive mutations reset the counter). |
+| **Contract tools & commands** | `wish_contract` tool for the model; `/wish contract`, `/wish allow <category>`, `/wish deny <path>`, `/wish rollback` for the user. |
+| **Kept from v0.1** | `wish_memory` experience library, `autoResume`, bounded round renewal (`maxRenewals`), and destructive-command guard. |
 
 ## Real UI
 
@@ -78,6 +83,11 @@ Requires DeepSeek Harness 0.2.2-rc.1 or newer (built and tested against 0.2.2-rc
 | `maxRenewals` | `10` | Renewal cap per goal |
 | `memoryMaxBytes` | `262144` | Size cap of the experience library; oldest entries drop |
 | `guardCommands` | `true` | Block host-destructive commands/writes in wish sessions |
+| `goalYellowPolicy` | `contract-then-ask` | Yellow policy for goal contracts: `contract-then-ask` / `auto` / `deny` |
+| `sessionYellowPolicy` | `auto` | Yellow policy for session-scoped wish (legacy uninterrupted behavior) |
+| `autoDowngradeOnComplete` | `true` | Restore previous permission preset when a goal-scoped contract completes |
+| `goalMaxMinutes` / `goalMaxTokens` / `goalMaxIdleRounds` | `90` / `40000000` / `6` | Goal contract fuses (`0` disables a given fuse) |
+| `sessionMaxMinutes` / `sessionMaxTokens` / `sessionMaxIdleRounds` | `0` | Session-scoped fuse defaults (`0` = unlimited/off) |
 
 ## Notes and limits
 
@@ -89,7 +99,7 @@ Requires DeepSeek Harness 0.2.2-rc.1 or newer (built and tested against 0.2.2-rc
 ## Development
 
 ```sh
-node test/smoke.mjs   # self-contained smoke test with a fake host context
+npm test   # smoke.mjs (backwards compatibility) + contract.test.mjs (Direction 1 boundaries)
 ```
 
 ## License

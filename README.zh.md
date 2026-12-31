@@ -5,7 +5,12 @@
 
 ![许愿模式主视觉](docs/promo/hero.png)
 
-**许愿模式**在输入框上方加了一个显眼的开关。开启后，这个会话会获得真正的完全宿主权限：审批自动通过、提问自动答复，目标会一直跑下去（轮次上限自动续命），直到目标交付并验证；过程中沉淀的经验会写进共享经验库。
+**许愿模式**在输入框上方加了一个显眼的开关。它支持两种授权形态：
+
+- **单目标愿望合同（`/wish <目标>` 或在输入框许愿）**：带边界的自主执行——三级授权（绿/黄/红）、文件改动自动备份可撤回、时间/Token/无进展保险丝，目标完成后自动退回原权限预设。
+- **会话级许愿（`/wish on`）**：保持会话持续拥有完全宿主权限，审批自动通过、提问自动答复，直到手动 `/wish off`。适合定时任务、例行自动化等需要长期保持 Wish mode 的场景。
+
+过程中沉淀的经验仍会写进共享经验库（`wish_memory`）。
 
 [English](README.md)
 
@@ -13,12 +18,13 @@
 
 | | |
 |---|---|
-| **一个开关** | 输入框上方整条开关条，紧挨原生目标条。关闭 → 内联风险确认 → 运行中；同一状态也能在原生权限下拉里直接选 **Wish mode**。 |
-| **不被打断** | 许愿会话里每个 `approval/request` 都以 `allowed-once` 放行（正常审计事件仍会写入）；`ask_user_question` 由自动应答立即给出第一选项并提示“自主决定”。 |
-| **会自己续跑** | 目标默认 256 轮。当目标轮次驱动器因 `round-limit` 阻断时，自动提高预算并恢复（最多续命 `maxRenewals` 次，默认 10 次）。 |
-| **经验库** | `wish_memory` 工具在 `~/.dsh/wish/memory.md`（支持 `$DSH_HOME`）追加、搜索、列出 Markdown 经验，并在 `<workspace>/.dsh/skills/wish-memory/SKILL.md` 写入项目级指针。 |
-| **破坏性操作护栏** | 递归删除、磁盘/分区/注册表/关机命令、写入系统目录，在许愿会话里会被 `WISH_GUARD_DENIED` 拦截。 |
-| **自动恢复** | 会话重启导致目标被解除武装（disarmed）时，会在会话启动时自动重新武装（`autoResume`，默认开启）。 |
+| **单目标 vs 会话级** | 输入目标许愿生成「单目标愿望合同」，完成后自动恢复原权限；点开关或 `/wish on` 则是「会话级」，适合定时任务等需要一直保持 Wish 的场景。 |
+| **三级授权（绿/黄/红）** | 绿色（读、测试、工作区内写入）自动执行；黄色外部副作用（发邮件、发 Telegram、GitHub 操作、git push、付费生成、建定时任务、插件管理、工作区外写入等）只有合同预授权才自动，否则调用原生审批弹窗暂停问一次；红色（递归强删、系统目录、密钥/凭据文件、合同禁触路径）硬拒绝。 |
+| **完成后自动降权** | 单目标合同下，goal 进入 `complete` 后自动切回原权限预设（默认 `workspace-write`）；熔断暂停/阻断时也会自动降权。 |
+| **文件检查点与撤回** | 在 `write` / `edit` / `apply_patch` / `str_replace_editor` 及部分 shell 重定向写入前自动备份原文件；执行 `/wish rollback` 或在开关条点「撤回改动」即可恢复原文件、删除新建文件。 |
+| **保险丝** | 单目标默认 90 分钟时长上限、40M Token 预算、连续 6 个无产出目标轮次熔断（有文件改动/构建等产出会清零计数），同时保留原有的轮次预算续命。 |
+| **合同可见、可改** | 模型用 `wish_contract` 工具在首轮记录交付定义和关键假设；用户用 `/wish contract` 查看、`/wish allow <类别>` 追加预授权、`/wish deny <路径>` 添加禁区。 |
+| **经验库与续跑** | 保留 `wish_memory` 共享经验库、`autoResume` 自动重新武装和 `maxRenewals` 轮次续命。 |
 
 ## 真实界面截图
 
@@ -36,10 +42,10 @@
 
 ![工作流程](docs/promo/workflow.png)
 
-1. 说出目标：在开关条里输入并点「许愿」、用 `/wish <目标>`，或直接在输入框发消息（模型会自行创建目标）。
-2. 确认开启：点「开启并授权」（或 `/wish on`）。会话切到 `wish` 预设：`danger-full-access` 沙箱、`ask` 审批，加上自动授权监听。
-3. 自主推进：每轮工具调用无需审批；提问自动作答；目标处于运行状态时，目标驱动器持续续跑。
-4. 交付验证：全部交付并验证后，模型标记目标完成并汇报。`/wish off`（开关或输入框停止按钮）关闭许愿模式，恢复原权限预设，并暂停目标。
+1. 说出目标：在开关条里输入并点「许愿」或 `/wish <目标>`（单目标合同模式）；若想要长期保持 Wish 用于定时任务，用开关或 `/wish on`（会话级模式）。
+2. 生成合同：单目标模式自动生成合同（保存于 `$DSH_HOME/wish/contracts.json`），并根据目标原文预授权明确提到的外部类别（如提到“邮件”预授权 `mail.send`）。模型首轮通过 `wish_contract` 补充交付定义与关键假设。
+3. 按边界推进：绿色操作直接执行并自动打文件检查点；合同内黄色操作自动执行；合同外黄色操作触发一次原生人工审批；红色操作直接拒绝。
+4. 交付或熔断：目标 `complete` 后自动恢复原权限预设。`/wish off` 随时手动关闭；`/wish rollback` 撤回文件改动。
 
 ![功能总览](docs/promo/features.png)
 
@@ -78,18 +84,35 @@ dsh plugin --profile <profile> add github:hectorchou/dsh-wish-mode
 | `maxRenewals` | `10` | 每个目标最多续命次数 |
 | `memoryMaxBytes` | `262144` | 经验库大小上限，超出后丢弃最旧条目 |
 | `guardCommands` | `true` | 拦截许愿会话里的破坏性命令与写入 |
+| `goalYellowPolicy` | `contract-then-ask` | 单目标合同黄色策略：`contract-then-ask` / `auto` / `deny` |
+| `sessionYellowPolicy` | `auto` | 会话级黄色策略（默认保持原全自主行为） |
+| `autoDowngradeOnComplete` | `true` | 单目标合同完成后自动退回原权限预设 |
+| `goalMaxMinutes` | `90` | 单目标运行时长上限（分钟，`0` 为不限） |
+| `goalMaxTokens` | `40000000` | 单目标累计 Token 预算（`0` 为不限） |
+| `goalMaxIdleRounds` | `6` | 连续无产出目标轮次熔断阈值（`0` 为关闭） |
+| `sessionMaxMinutes` / `sessionMaxTokens` / `sessionMaxIdleRounds` | `0` | 会话级默认不设预算熔断，可按需配置 |
+| `checkpointMaxFileBytes` / `checkpointMaxTotalBytes` | `2097152` / `52428800` | 单文件与单合同检查点备份大小上限 |
+
+## 命令速查
+
+- `/wish <目标>` 或 `/wish start <目标>`：开启单目标愿望合同。
+- `/wish on` / `/wish off`：开启/关闭会话级完全权限。
+- `/wish contract`：在对话中输出当前合同边界、预算、统计。
+- `/wish allow <类别或工具>`：把黄色类别（如 `git.push`、`mail.send`、`github.write`、`network.http-write`）加入预授权。
+- `/wish deny <路径>`：加入禁触路径（红线）。
+- `/wish rollback`：恢复本次合同期间备份过的文件并删除新建文件。
 
 ## 说明与限制
 
-- 开启许愿模式等于把会话交给真正的完全宿主权限（可删除文件、安装依赖、修改 profile）。开关带内联确认；`/wish off` 和输入框的停止按钮始终可用。
-- 子代理继承显式的 `danger-full-access` 沙箱覆盖，但审批策略固定为 `never`；在完全访问范围内它们不需要审批，真正需要审批的操作会直接失败（fail closed）。
+- **定时任务兼容**：你现有的「保持 Wish mode」例行任务用的是会话级（`/wish on` 或历史持久化的 `wish` 预设），默认不会被单目标完成自动降权影响。
+- 文件回滚只覆盖通过文件工具及部分 shell `>`/`>>`/`tee` 重定向记录且大小未超限的文件；bash 内部复杂脚本或外部 API 副作用不在回滚范围内。
 - 外部阻塞（缺少凭据、付费墙、验证码）无法绕过；模型会用具体原因把目标标记为 blocked。
-- 经验条目集中在一个全局文件里，由 `wish_memory` 按需检索，不会自动注入每个提示词。
+- 经验条目集中在一个全局文件里，由 `wish_memory` 按需检索。
 
 ## 开发
 
 ```sh
-node test/smoke.mjs   # 使用伪造宿主上下文的自包含冒烟测试
+npm test   # test/smoke.mjs（兼容性冒烟） + test/contract.test.mjs（三级授权/回滚/自动降权/熔断）
 ```
 
 ## 许可证

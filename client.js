@@ -24,7 +24,7 @@ window.__ModuleLoader__.load({
       on: '运行中',
       hintOff: '给出目标后全程自主执行，直到交付',
       switchAria: '切换许愿模式',
-      confirmText: '开启后本会话获得完全权限：审批自动同意、提问自动答复，目标会自动续跑直到完成。随时可再次点击关闭。',
+      confirmText: '开启「会话级」完全权限：审批自动同意、提问自动答复，保持开启直到手动关闭。若直接输入目标许愿（/wish 目标），将按「单目标愿望合同」执行：带外部副作用边界与预算保险丝，目标完成后自动恢复原权限。',
       confirm: '开启并授权',
       cancel: '取消',
       objectivePlaceholder: '描述你的目标，例如：做一个能离线运行的待办网页',
@@ -41,6 +41,12 @@ window.__ModuleLoader__.load({
       loadFailed: '操作失败：',
       commandMissing: '宿主未提供 /wish 命令（插件未激活？）',
       enabledAndDescribe: '许愿模式已开启。在下方输入目标，或直接在输入框描述目标。',
+      contractBtn: '合同详情',
+      contractTitle: '在对话中查看当前愿望合同的边界、预算与统计',
+      rollbackBtn: '撤回改动',
+      rollbackConfirm: '确认撤回',
+      rollbackCancel: '取消撤回',
+      rollbackTitle: '恢复到许愿前的文件内容，并删除许愿期间新建的文件（结果输出到对话）',
     };
     const en = {
       title: 'Wish mode',
@@ -48,7 +54,7 @@ window.__ModuleLoader__.load({
       on: 'Running',
       hintOff: 'Give a goal; it runs autonomously until delivery',
       switchAria: 'Toggle wish mode',
-      confirmText: 'Turning this on grants this session full access: approvals are granted automatically, questions are answered automatically, and the goal continues until done. Click again to turn it off at any time.',
+      confirmText: 'Turning this on grants session-wide full access until turned off. For a goal-scoped wish contract with boundaries, budgets and auto-downgrade on completion, enter an objective below (/wish <objective>).',
       confirm: 'Enable and grant',
       cancel: 'Cancel',
       objectivePlaceholder: 'Describe your goal, e.g. build an offline todo web app',
@@ -65,6 +71,12 @@ window.__ModuleLoader__.load({
       loadFailed: 'Action failed: ',
       commandMissing: 'The host offers no /wish command (plugin not active?)',
       enabledAndDescribe: 'Wish mode is on. Enter the objective below or describe it in the composer.',
+      contractBtn: 'Contract',
+      contractTitle: 'Show the active wish contract in the conversation',
+      rollbackBtn: 'Undo edits',
+      rollbackConfirm: 'Confirm undo',
+      rollbackCancel: 'Cancel',
+      rollbackTitle: 'Restore files backed up since wish start and remove files created during it',
     };
 
     const CSS = `
@@ -145,6 +157,9 @@ window.__ModuleLoader__.load({
 .wm-phase.wm-phase-active { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); color: var(--dsw-alias-brand-primary); }
 .wm-phase.wm-phase-blocked { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, transparent); color: var(--dsw-alias-state-warn-primary); }
 .wm-phase.wm-phase-complete { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 18%, transparent); color: var(--dsw-alias-state-success-primary); }
+.wm-tools { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; padding-top: 2px; }
+.wm-mini { height: 22px; padding: 0 8px; font-size: 11px; border-radius: 6px; font-weight: 400; }
+.wm-mini.wm-danger { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
 .wm-error { flex: 1 1 100%; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
 .wm-spark { width: 16px; height: 16px; display: block; }
 `;
@@ -163,6 +178,7 @@ window.__ModuleLoader__.load({
       const wishOn = permissions !== undefined && permissions !== null && permissions.currentValue === 'wish';
       const goal = goalProjection === undefined || goalProjection === null ? goalProjection : goalProjection.goal;
       const [confirming, setConfirming] = useState(false);
+      const [confirmingRollback, setConfirmingRollback] = useState(false);
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState(null);
       const [draft, setDraft] = useState('');
@@ -171,6 +187,7 @@ window.__ModuleLoader__.load({
       // A new goal or a completed confirmation leaves no stale confirmation open.
       useEffect(() => {
         if (wishOn) setConfirming(false);
+        else setConfirmingRollback(false);
       }, [wishOn]);
 
       const invoke = useCallback(async (line) => {
@@ -242,6 +259,15 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'wm-btn wm-primary', disabled: busy, onClick: toggle }, t('confirm')),
                 h('button', { type: 'button', className: 'wm-btn', disabled: busy, onClick: () => setConfirming(false) }, t('cancel')))
               : wantSub(wishOn, confirming, goal, goalProjection, phaseLabel, roundsText, t, draft, setDraft, submitObjective, busy, onKeyDown)),
+            wishOn && !confirming
+              ? h('div', { className: 'wm-tools' },
+                h('button', { type: 'button', className: 'wm-btn wm-mini', disabled: busy, title: t('contractTitle'), onClick: () => { void invoke('/wish contract'); } }, t('contractBtn')),
+                confirmingRollback
+                  ? h(React.Fragment, null,
+                    h('button', { type: 'button', className: 'wm-btn wm-mini wm-danger', disabled: busy, onClick: () => { void invoke('/wish rollback').then(() => setConfirmingRollback(false)); } }, t('rollbackConfirm')),
+                    h('button', { type: 'button', className: 'wm-btn wm-mini', disabled: busy, onClick: () => setConfirmingRollback(false) }, t('rollbackCancel')))
+                  : h('button', { type: 'button', className: 'wm-btn wm-mini', disabled: busy, title: t('rollbackTitle'), onClick: () => setConfirmingRollback(true) }, t('rollbackBtn')))
+              : null,
           h('button', {
             type: 'button',
             role: 'switch',

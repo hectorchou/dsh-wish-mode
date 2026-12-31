@@ -34,3 +34,15 @@
         maxRenewals: 10
         memoryMaxBytes: 262144
         guardCommands: true
+        # Direction 1 — bounded wish contracts:
+        # Goal-scoped (/wish <objective>): three-tier authorization and auto-downgrade.
+        goalYellowPolicy: contract-then-ask
+        autoDowngradeOnComplete: true
+        goalMaxMinutes: 90
+        goalMaxTokens: 40000000
+        goalMaxIdleRounds: 6
+        # Session-scoped (/wish on): stays on for scheduled/recurring work unless configured otherwise.
+        sessionYellowPolicy: auto
+        sessionMaxMinutes: 0
+        sessionMaxTokens: 0
+        sessionMaxIdleRounds: 0
